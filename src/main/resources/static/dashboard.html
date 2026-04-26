@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Easy Grader</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --line: #d5dced;
+      --text: #1d2738;
+      --muted: #5a6b84;
+      --brand: #1f6feb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top right, #dce8ff 0%, var(--bg) 42%, #eef3fb 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2vw, 1.7rem);
+    }
+
+    .btn {
+      border: 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 8px 22px rgba(31, 60, 120, 0.08);
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: 420px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 8px;
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 8px 0;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 12px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <h1>Panel de datos</h1>
+    <button class="btn" type="button" onclick="cargarTodo()">Recargar</button>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <h2>Usuarios</h2>
+      <div id="usuariosContainer" class="table-wrap"></div>
+    </section>
+
+    <section class="card">
+      <h2>Evidencias</h2>
+      <div id="evidenciasContainer" class="table-wrap"></div>
+    </section>
+
+    <section class="card">
+      <h2>Calificaciones</h2>
+      <div id="calificacionesContainer" class="table-wrap"></div>
+    </section>
+  </main>
+
+  <script>
+    function escapeHtml(value) {
+      const text = value == null ? "" : String(value);
+      return text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function renderTable(items, columns) {
+      if (!items || items.length === 0) {
+        return '<p class="empty">Sin registros.</p>';
+      }
+
+      const head = `<tr>${columns.map(col => `<th>${escapeHtml(col.label)}</th>`).join("")}</tr>`;
+      const body = items.map(item => {
+        const cells = columns.map(col => `<td>${escapeHtml(col.value(item))}</td>`).join("");
+        return `<tr>${cells}</tr>`;
+      }).join("");
+
+      return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Error ${response.status} en ${url}`);
+      }
+      return response.json();
+    }
+
+    async function cargarTodo() {
+      const usuariosContainer = document.getElementById("usuariosContainer");
+      const evidenciasContainer = document.getElementById("evidenciasContainer");
+      const calificacionesContainer = document.getElementById("calificacionesContainer");
+
+      usuariosContainer.innerHTML = '<p class="empty">Cargando...</p>';
+      evidenciasContainer.innerHTML = '<p class="empty">Cargando...</p>';
+      calificacionesContainer.innerHTML = '<p class="empty">Cargando...</p>';
+
+      try {
+        const [usuarios, evidencias, calificaciones] = await Promise.all([
+          fetchJson("/usuarios"),
+          fetchJson("/evidencias"),
+          fetchJson("/calificaciones")
+        ]);
+
+        usuariosContainer.innerHTML = renderTable(usuarios, [
+          { label: "ID", value: u => u.id },
+          { label: "Nombre", value: u => u.nombre },
+          { label: "Correo", value: u => u.correo },
+          { label: "Rol", value: u => u.rol }
+        ]);
+
+        evidenciasContainer.innerHTML = renderTable(evidencias, [
+          { label: "ID", value: e => e.id },
+          { label: "Nombre", value: e => e.nombre },
+          { label: "Descripcion", value: e => e.descripcion },
+          { label: "URL", value: e => e.url },
+          { label: "Fecha", value: e => e.fechaCreacion }
+        ]);
+
+        calificacionesContainer.innerHTML = renderTable(calificaciones, [
+          { label: "ID", value: c => c.id },
+          { label: "Usuario", value: c => c.usuario ? c.usuario.nombre : "-" },
+          { label: "Evidencia", value: c => c.evidencia ? c.evidencia.nombre : "-" },
+          { label: "Calificacion", value: c => c.calificacion },
+          { label: "Comentarios", value: c => c.comentarios },
+          { label: "Fecha", value: c => c.fechaEntrega }
+        ]);
+      } catch (error) {
+        const message = `<p class="empty">No se pudo cargar la informacion: ${escapeHtml(error.message)}</p>`;
+        usuariosContainer.innerHTML = message;
+        evidenciasContainer.innerHTML = message;
+        calificacionesContainer.innerHTML = message;
+      }
+    }
+
+    cargarTodo();
+  </script>
+</body>
+
+</html>
